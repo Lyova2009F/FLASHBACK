@@ -1,0 +1,6 @@
+{
+  "name": "FLASHBAK",
+  "description": "Интерактивная витрина цифровых проектов и продуктов студии FLASHBAK (Зороглян Лёва).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

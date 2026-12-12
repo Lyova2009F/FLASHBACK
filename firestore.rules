@@ -1,0 +1,221 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable Hardened Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'testpochta2278@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Validation Blueprint: SiteConfig
+    function isValidSiteConfig(data) {
+      return data.keys().hasAll([
+          'authorName',
+          'brandWordmark',
+          'headline',
+          'subheadline',
+          'contactEmail',
+          'updatedAt',
+          'updatedBy'
+        ]) &&
+        data.keys().hasOnly([
+          'authorName',
+          'brandWordmark',
+          'headline',
+          'subheadline',
+          'heroImageUrl',
+          'contactEmail',
+          'telegram',
+          'updatedAt',
+          'updatedBy'
+        ]) &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 100 &&
+        data.brandWordmark is string && data.brandWordmark.size() >= 1 && data.brandWordmark.size() <= 60 &&
+        data.headline is string && data.headline.size() >= 1 && data.headline.size() <= 160 &&
+        data.subheadline is string && data.subheadline.size() >= 1 && data.subheadline.size() <= 600 &&
+        (!('heroImageUrl' in data) || (data.heroImageUrl is string && data.heroImageUrl.size() <= 300000)) &&
+        data.contactEmail is string && data.contactEmail.size() >= 3 && data.contactEmail.size() <= 120 &&
+        (!('telegram' in data) || (data.telegram is string && data.telegram.size() <= 200)) &&
+        data.updatedAt == request.time &&
+        data.updatedBy is string && data.updatedBy == request.auth.uid;
+    }
+
+    // Validation Blueprint: PortfolioProject
+    function isValidProject(data, projectId) {
+      return data.keys().hasAll([
+          'id',
+          'title',
+          'categoryLabel',
+          'year',
+          'order',
+          'shortDescription',
+          'fallbackTheme',
+          'demoType',
+          'updatedAt',
+          'updatedBy'
+        ]) &&
+        data.keys().hasOnly([
+          'id',
+          'title',
+          'categoryLabel',
+          'platformLabel',
+          'year',
+          'order',
+          'shortDescription',
+          'fullDescription',
+          'highlights',
+          'role',
+          'tags',
+          'metrics',
+          'imageUrl',
+          'fallbackTheme',
+          'demoUrl',
+          'repoUrl',
+          'demoType',
+          'updatedAt',
+          'updatedBy'
+        ]) &&
+        data.id is string && data.id == projectId && isValidId(data.id) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+        data.categoryLabel is string && data.categoryLabel.size() >= 1 && data.categoryLabel.size() <= 60 &&
+        (!('platformLabel' in data) || (data.platformLabel is string && data.platformLabel.size() <= 100)) &&
+        data.year is string && data.year.size() >= 1 && data.year.size() <= 20 &&
+        data.order is number && data.order >= 0 && data.order <= 10000 &&
+        data.shortDescription is string && data.shortDescription.size() >= 1 && data.shortDescription.size() <= 500 &&
+        (!('fullDescription' in data) || (data.fullDescription is string && data.fullDescription.size() <= 4000)) &&
+        (!('highlights' in data) || (data.highlights is string && data.highlights.size() <= 2000)) &&
+        (!('role' in data) || (data.role is string && data.role.size() <= 120)) &&
+        (!('tags' in data) || (
+          data.tags is list &&
+          data.tags.size() <= 10 &&
+          (data.tags.size() == 0 || (data.tags[0] is string && data.tags[0].size() <= 60))
+        )) &&
+        (!('metrics' in data) || (
+          data.metrics is list &&
+          data.metrics.size() <= 6 &&
+          (data.metrics.size() == 0 || (
+            data.metrics[0] is map &&
+            data.metrics[0].keys().hasAll(['label', 'value']) &&
+            data.metrics[0].keys().hasOnly(['label', 'value']) &&
+            data.metrics[0].label is string && data.metrics[0].label.size() <= 60 &&
+            data.metrics[0].value is string && data.metrics[0].value.size() <= 60
+          ))
+        )) &&
+        (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 350000)) &&
+        data.fallbackTheme is string && data.fallbackTheme.size() >= 1 && data.fallbackTheme.size() <= 40 &&
+        (!('demoUrl' in data) || (data.demoUrl is string && data.demoUrl.size() <= 500)) &&
+        (!('repoUrl' in data) || (data.repoUrl is string && data.repoUrl.size() <= 500)) &&
+        data.demoType in ['web-app', 'playable-canvas'] &&
+        data.updatedAt == request.time &&
+        data.updatedBy is string && data.updatedBy == request.auth.uid;
+    }
+
+    // Validation Blueprint: AdminRecord
+    function isValidAdminRecord(data, adminUid) {
+      return data.keys().hasAll(['uid', 'addedBy', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'addedBy', 'createdAt']) &&
+        data.uid is string && data.uid == adminUid && isValidId(data.uid) &&
+        data.addedBy is string && data.addedBy == request.auth.uid &&
+        data.createdAt == request.time;
+    }
+
+    // Public site configuration (editable exclusively by admin)
+    match /siteConfig/{configId} {
+      allow get: if isValidId(configId) && configId == 'main';
+      allow create: if isVerified() &&
+        isValidId(configId) &&
+        configId == 'main' &&
+        isValidSiteConfig(incoming()) &&
+        isAdmin();
+      allow update: if isVerified() &&
+        isValidId(configId) &&
+        configId == 'main' &&
+        isValidSiteConfig(incoming()) &&
+        isAdmin() &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'authorName',
+          'brandWordmark',
+          'headline',
+          'subheadline',
+          'heroImageUrl',
+          'contactEmail',
+          'telegram',
+          'updatedAt',
+          'updatedBy'
+        ]);
+      allow delete: if false;
+    }
+
+    // Public projects catalog (editable exclusively by admin)
+    match /projects/{projectId} {
+      allow get: if isValidId(projectId);
+      allow list: if request.query.limit <= 50;
+      allow create: if isVerified() &&
+        isValidId(projectId) &&
+        isValidProject(incoming(), projectId) &&
+        isAdmin();
+      allow update: if isVerified() &&
+        isValidId(projectId) &&
+        isValidProject(incoming(), projectId) &&
+        isAdmin() &&
+        incoming().id == existing().id &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title',
+          'categoryLabel',
+          'platformLabel',
+          'year',
+          'order',
+          'shortDescription',
+          'fullDescription',
+          'highlights',
+          'role',
+          'tags',
+          'metrics',
+          'imageUrl',
+          'fallbackTheme',
+          'demoUrl',
+          'repoUrl',
+          'demoType',
+          'updatedAt',
+          'updatedBy'
+        ]);
+      allow delete: if isVerified() && isValidId(projectId) && isAdmin();
+    }
+
+    // Admin registry
+    match /admins/{adminUid} {
+      allow get: if isVerified() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list: if false;
+      allow create: if isVerified() && isValidId(adminUid) && isValidAdminRecord(incoming(), adminUid) && isAdmin();
+      allow update: if false;
+      allow delete: if isVerified() && isValidId(adminUid) && isAdmin();
+    }
+  }
+}

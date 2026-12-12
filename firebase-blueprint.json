@@ -1,0 +1,198 @@
+{
+  "entities": {
+    "SiteConfig": {
+      "title": "SiteConfig",
+      "description": "Public brand profile, hero copy, and contact configuration for FLASHBAK.",
+      "type": "object",
+      "properties": {
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "brandWordmark": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "headline": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "subheadline": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 600
+        },
+        "heroImageUrl": {
+          "type": "string",
+          "maxLength": 300000
+        },
+        "contactEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "telegram": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "authorName",
+        "brandWordmark",
+        "headline",
+        "subheadline",
+        "contactEmail",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "PortfolioProject": {
+      "title": "PortfolioProject",
+      "description": "A showcase card published in the FLASHBAK catalog.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "categoryLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "platformLabel": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "year": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "order": {
+          "type": "number"
+        },
+        "shortDescription": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "fullDescription": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "highlights": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "role": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "tags": {
+          "type": "array"
+        },
+        "metrics": {
+          "type": "array"
+        },
+        "imageUrl": {
+          "type": "string",
+          "maxLength": 350000
+        },
+        "fallbackTheme": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "demoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "repoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "demoType": {
+          "type": "string",
+          "enum": ["web-app", "playable-canvas"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "categoryLabel",
+        "year",
+        "order",
+        "shortDescription",
+        "fallbackTheme",
+        "demoType",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Authorized admin user record keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "addedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "addedBy", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/siteConfig/{configId}": {
+      "schema": { "$ref": "#/entities/SiteConfig" },
+      "description": "Public brand profile and contact settings managed exclusively by admins."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/PortfolioProject" },
+      "description": "Public catalog of FLASHBAK projects editable exclusively by admins."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Authorized administrator UIDs for role-based access control."
+    }
+  }
+}
