@@ -30,6 +30,7 @@ service cloud.firestore {
     function isAdmin() {
       return isVerified() && (
         request.auth.token.email == 'testpochta2278@gmail.com' ||
+        request.auth.token.email == 'l.zoroglyan@gmail.com' ||
         exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
     }
@@ -95,6 +96,7 @@ service cloud.firestore {
           'tags',
           'metrics',
           'imageUrl',
+          'galleryImages',
           'fallbackTheme',
           'demoUrl',
           'repoUrl',
@@ -129,6 +131,15 @@ service cloud.firestore {
           ))
         )) &&
         (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 350000)) &&
+        (!('galleryImages' in data) || (
+          data.galleryImages is list &&
+          data.galleryImages.size() <= 5 &&
+          (data.galleryImages.size() == 0 || (data.galleryImages[0] is string && data.galleryImages[0].size() <= 180000)) &&
+          (data.galleryImages.size() <= 1 || (data.galleryImages[1] is string && data.galleryImages[1].size() <= 180000)) &&
+          (data.galleryImages.size() <= 2 || (data.galleryImages[2] is string && data.galleryImages[2].size() <= 180000)) &&
+          (data.galleryImages.size() <= 3 || (data.galleryImages[3] is string && data.galleryImages[3].size() <= 180000)) &&
+          (data.galleryImages.size() <= 4 || (data.galleryImages[4] is string && data.galleryImages[4].size() <= 180000))
+        )) &&
         data.fallbackTheme is string && data.fallbackTheme.size() >= 1 && data.fallbackTheme.size() <= 40 &&
         (!('demoUrl' in data) || (data.demoUrl is string && data.demoUrl.size() <= 500)) &&
         (!('repoUrl' in data) || (data.repoUrl is string && data.repoUrl.size() <= 500)) &&
@@ -199,6 +210,7 @@ service cloud.firestore {
           'tags',
           'metrics',
           'imageUrl',
+          'galleryImages',
           'fallbackTheme',
           'demoUrl',
           'repoUrl',

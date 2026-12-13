@@ -28,6 +28,7 @@ export interface PortfolioProject {
   tags: string[];
   metrics: ProjectMetric[];
   imageUrl?: string;
+  galleryImages?: string[];
   fallbackTheme: VisualFallbackTheme;
   demoUrl?: string;
   repoUrl?: string;

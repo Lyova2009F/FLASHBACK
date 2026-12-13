@@ -66,7 +66,13 @@ export default function App() {
   const tapCountRef = useRef(0);
   const tapResetTimerRef = useRef<number | null>(null);
   const [isAdminPinModalOpen, setIsAdminPinModalOpen] = useState(false);
-  const [isPinUnlocked, setIsPinUnlocked] = useState(false);
+  const [isPinUnlocked, setIsPinUnlocked] = useState(() => {
+    try {
+      return window.sessionStorage.getItem('flashbak_admin_pin_ok') === '1';
+    } catch {
+      return false;
+    }
+  });
   const [isEditorOpen, setIsEditorOpen] = useState(false);
   const [editorTargetProjectId, setEditorTargetProjectId] = useState<
     string | null
@@ -154,6 +160,11 @@ export default function App() {
   };
 
   const handleAdminVerified = useCallback(() => {
+    try {
+      window.sessionStorage.setItem('flashbak_admin_pin_ok', '1');
+    } catch {
+      // Ignore storage error
+    }
     setIsPinUnlocked(true);
     setIsAdminPinModalOpen(false);
     setIsEditorOpen(true);
@@ -199,6 +210,11 @@ export default function App() {
   };
 
   const handleSignOutAdmin = async () => {
+    try {
+      window.sessionStorage.removeItem('flashbak_admin_pin_ok');
+    } catch {
+      // Ignore storage error
+    }
     setIsPinUnlocked(false);
     setIsEditorOpen(false);
     try {
@@ -207,6 +223,11 @@ export default function App() {
       // Ignore sign out error
     }
   };
+
+  const editorState = useMemo<PortfolioState>(
+    () => ({ profile, projects }),
+    [profile, projects]
+  );
 
   const filteredProjects = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -266,7 +287,7 @@ export default function App() {
         {showSplash && (
           <SplashLoader
             brandWordmark={profile.brandWordmark}
-            authorName={profile.authorName}
+            authorName="Зороглян Лёва"
             onComplete={() => setShowSplash(false)}
           />
         )}
@@ -552,8 +573,8 @@ export default function App() {
                     Связаться с {profile.brandWordmark}
                   </h2>
                   <p className="text-sm sm:text-base text-zinc-400 leading-relaxed">
-                    {profile.authorName} — на связи по вопросам сотрудничества,
-                    новых проектов и совместных запусков.
+                    {profile.brandWordmark} — на связи по вопросам
+                    сотрудничества, новых проектов и совместных запусков.
                   </p>
                 </div>
 
@@ -595,8 +616,8 @@ export default function App() {
           <footer className="border-t border-zinc-800/80 bg-[#09090B]/75 backdrop-blur-sm py-6">
             <div className="max-w-7xl mx-auto px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500">
               <span>
-                © {new Date().getFullYear()} {profile.authorName} ·{' '}
-                {profile.brandWordmark}
+                © {new Date().getFullYear()} {profile.brandWordmark} ·{' '}
+                {profile.authorName}
               </span>
               <div className="flex items-center gap-5">
                 <a
@@ -654,7 +675,7 @@ export default function App() {
         <PortfolioEditorModal
           isOpen={isEditorOpen && isAdminSessionActive}
           initialProjectId={editorTargetProjectId}
-          state={{ profile, projects }}
+          state={editorState}
           adminEmail={currentUser?.email}
           isSaving={isSaving}
           saveError={saveError}

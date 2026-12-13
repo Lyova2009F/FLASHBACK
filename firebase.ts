@@ -28,7 +28,10 @@ export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 
-export const BOOTSTRAPPED_ADMIN_EMAIL = 'testpochta2278@gmail.com';
+export const BOOTSTRAPPED_ADMIN_EMAILS = [
+  'testpochta2278@gmail.com',
+  'l.zoroglyan@gmail.com',
+];
 
 const SITE_CONFIG_PATH = 'siteConfig';
 const SITE_CONFIG_DOC_ID = 'main';
@@ -123,7 +126,7 @@ export function sanitizeSiteConfigPayload(
   uid: string
 ) {
   return {
-    authorName: (profile.authorName || 'Зороглян Лёва').trim().slice(0, 100),
+    authorName: (profile.authorName || 'Цифровая студия').trim().slice(0, 100),
     brandWordmark: (profile.brandWordmark || 'FLASHBAK').trim().slice(0, 60),
     headline: (profile.headline || 'Цифровые продукты FLASHBAK')
       .trim()
@@ -159,6 +162,18 @@ export function sanitizeProjectPayload(
     }))
     .slice(0, 6);
 
+  const rawGallery = Array.isArray(project.galleryImages)
+    ? project.galleryImages
+    : project.imageUrl
+      ? [project.imageUrl]
+      : [];
+  const safeGallery = rawGallery
+    .map((u) => (typeof u === 'string' ? u.trim().slice(0, 180000) : ''))
+    .filter(Boolean)
+    .slice(0, 5);
+  const coverImage =
+    safeGallery[0] || (project.imageUrl || '').trim().slice(0, 350000);
+
   return {
     id: safeId,
     title: (project.title || 'Без названия').trim().slice(0, 140),
@@ -176,7 +191,8 @@ export function sanitizeProjectPayload(
     role: (project.role || '').trim().slice(0, 120),
     tags: safeTags,
     metrics: safeMetrics,
-    imageUrl: (project.imageUrl || '').trim().slice(0, 350000),
+    imageUrl: coverImage,
+    galleryImages: safeGallery,
     fallbackTheme: (project.fallbackTheme || 'sci-fi') as VisualFallbackTheme,
     demoUrl: (project.demoUrl || '').trim().slice(0, 500),
     repoUrl: (project.repoUrl || '').trim().slice(0, 500),
@@ -191,7 +207,7 @@ export async function checkIsUserAdmin(user: User | null): Promise<boolean> {
   if (!user || !user.emailVerified) return false;
   if (
     user.email &&
-    user.email.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase()
+    BOOTSTRAPPED_ADMIN_EMAILS.includes(user.email.toLowerCase())
   ) {
     return true;
   }
@@ -223,11 +239,15 @@ export function subscribePortfolioState(
         return;
       }
       const d = snap.data();
+      const rawAuthor =
+        typeof d.authorName === 'string'
+          ? d.authorName.trim()
+          : DEFAULT_PORTFOLIO_STATE.profile.authorName;
+      const sanitizedAuthor = /зороглян|зараглян|зоруглян|лёв/i.test(rawAuthor)
+        ? DEFAULT_PORTFOLIO_STATE.profile.authorName
+        : rawAuthor || DEFAULT_PORTFOLIO_STATE.profile.authorName;
       onProfileUpdate({
-        authorName:
-          typeof d.authorName === 'string'
-            ? d.authorName
-            : DEFAULT_PORTFOLIO_STATE.profile.authorName,
+        authorName: sanitizedAuthor,
         brandWordmark:
           typeof d.brandWordmark === 'string'
             ? d.brandWordmark
@@ -274,6 +294,25 @@ export function subscribePortfolioState(
       }
       const list: PortfolioProject[] = snapshot.docs.map((docSnap, idx) => {
         const d = docSnap.data();
+        const remoteGallery = Array.isArray(d.galleryImages)
+          ? d.galleryImages
+              .filter(
+                (img): img is string =>
+                  typeof img === 'string' && Boolean(img.trim())
+              )
+              .map((img) => resolveBundledAssetUrl(img))
+          : [];
+        const fallbackSingle =
+          typeof d.imageUrl === 'string' && d.imageUrl.trim()
+            ? resolveBundledAssetUrl(d.imageUrl)
+            : '';
+        const galleryImages =
+          remoteGallery.length > 0
+            ? remoteGallery
+            : fallbackSingle
+              ? [fallbackSingle]
+              : [];
+
         return {
           id: typeof d.id === 'string' ? d.id : docSnap.id,
           title: typeof d.title === 'string' ? d.title : 'Проект',
@@ -302,10 +341,8 @@ export function subscribePortfolioState(
                   )
               )
             : [],
-          imageUrl:
-            typeof d.imageUrl === 'string'
-              ? resolveBundledAssetUrl(d.imageUrl)
-              : '',
+          imageUrl: galleryImages[0] || fallbackSingle,
+          galleryImages,
           fallbackTheme:
             typeof d.fallbackTheme === 'string'
               ? (d.fallbackTheme as VisualFallbackTheme)

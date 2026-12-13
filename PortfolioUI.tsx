@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ArrowUpRight, Play, RotateCcw } from 'lucide-react';
+import { getProjectImages } from './portfolioData';
 import { PortfolioProject, VisualFallbackTheme } from './types';
 
 interface ErrorBoundaryState {
@@ -64,6 +65,10 @@ export const ProjectVisual: React.FC<ProjectVisualProps> = ({
   className = 'w-full h-full',
 }) => {
   const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [imageUrl]);
 
   if (imageUrl && !imgError) {
     return (
@@ -335,8 +340,11 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({
     active: false,
   });
 
+  const images = getProjectImages(project);
+  const coverUrl = images[0];
   const hasInteractiveDemo =
-    Boolean(project.demoUrl) || project.demoType === 'playable-canvas';
+    Boolean(project.demoUrl?.trim()) ||
+    project.demoType === 'playable-canvas';
 
   const handleMouseMove = (e: React.MouseEvent<HTMLElement>) => {
     const el = cardRef.current;
@@ -390,12 +398,17 @@ export const ProjectCard: React.FC<ProjectCardProps> = ({
         }`}
       >
         <ProjectVisual
-          imageUrl={project.imageUrl}
+          imageUrl={coverUrl}
           title={project.title}
           fallbackTheme={project.fallbackTheme}
           className="w-full h-full"
         />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#09090B]/70 via-transparent to-transparent opacity-60 group-hover:opacity-35 transition-opacity duration-200" />
+        {images.length > 1 && (
+          <div className="pointer-events-none absolute bottom-3 right-3 px-2 py-0.5 rounded bg-black/65 backdrop-blur-sm text-[11px] font-mono text-zinc-200 tabular-nums">
+            1 / {images.length}
+          </div>
+        )}
       </button>
 
       <div className="relative z-10 flex flex-col flex-1 justify-between p-6 gap-5">

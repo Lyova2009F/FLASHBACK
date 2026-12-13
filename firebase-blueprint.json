@@ -118,6 +118,9 @@
           "type": "string",
           "maxLength": 350000
         },
+        "galleryImages": {
+          "type": "array"
+        },
         "fallbackTheme": {
           "type": "string",
           "minLength": 1,
